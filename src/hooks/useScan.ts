@@ -138,10 +138,22 @@ export function useScan() {
       },
 
       graph_update: (p: GraphUpdatePayload) => {
-        console.log(`[cabal:useScan] WS event=graph_update — incoming nodes=${p.nodes?.length ?? 0}, links=${p.links?.length ?? 0}`)
+        const incomingNodes = p.nodes?.length ?? 0
+        const incomingLinks = p.links?.length ?? 0
+        console.log(`[cabal:useScan] WS event=graph_update — incoming nodes=${incomingNodes}, links=${incomingLinks}`)
+
+        // Bug 4: Diagnostic — warn if nodes arrived but links are empty
+        if (incomingNodes > 0 && incomingLinks === 0) {
+          console.warn('[cabal:useScan] graph_update WARNING: nodes received but links=0. Possible serialization or relationship extraction bug on backend.', p)
+        }
+        // Bug 4: Warn on completely empty payload (no-op update)
+        if (incomingNodes === 0 && incomingLinks === 0) {
+          console.warn('[cabal:useScan] graph_update WARNING: empty payload received — both nodes and links are 0.', p)
+        }
+
         setGraphData(prev => ({
-          nodes: mergeNodes(prev.nodes, p.nodes),
-          links: mergeLinks(prev.links, p.links),
+          nodes: mergeNodes(prev.nodes, p.nodes ?? []),
+          links: mergeLinks(prev.links, p.links ?? []),
         }))
       },
 

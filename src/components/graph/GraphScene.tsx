@@ -123,7 +123,7 @@ function Node({
           color={color}
           anchorX="center"
           anchorY="bottom"
-          font="/fonts/JetBrainsMono-Regular.woff2"
+          // font="/fonts/JetBrainsMono-Regular.woff2"
           maxWidth={3}
         >
           {(node.props?.url as string) ??
