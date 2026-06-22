@@ -48,6 +48,7 @@ export interface FindingPayload {
   endpoint: string
   description: string
   confirmed: boolean
+  evidence?: Record<string, unknown>
 }
 
 export interface GraphUpdatePayload {

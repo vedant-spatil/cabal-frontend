@@ -15,16 +15,19 @@ function uid() {
 export function useScan() {
   console.log('[cabal:useScan] hook initialising')
   const [scan, setScan] = useState<ScanState>({
-    scanId: 'testscan', phase: 'done', targetUrl: 'https://example-target.local', running: false,
-    findingCounts: { CRITICAL: 2, HIGH: 1, MEDIUM: 1, LOW: 1, INFO: 0 },
+    scanId: null,
+    phase: 'idle',
+    targetUrl: '',
+    running: false,
+    findingCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
   })
-  console.debug('[cabal:useScan] initial scan state:', { scanId: 'testscan', phase: 'done', running: false })
+  console.debug('[cabal:useScan] initial scan state:', { scanId: null, phase: 'idle', running: false })
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'system',
-      content: 'Cabal is ready. Initialised testscan session.',
+      content: 'Cabal is ready. Enter a target to begin.',
       timestamp: new Date(),
     },
   ])
@@ -198,22 +201,44 @@ export function useScan() {
     setGraphData({ nodes: [], links: [] })
     streamingIdRef.current = {}
 
-    const res = await fetch(`${API}/api/scan/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ target_url: targetUrl }),
-    })
-    const { scan_id } = await res.json()
-    console.log(`[cabal:useScan] startScan() received scan_id=${scan_id}`)
+    try {
+      const res = await fetch(`${API}/api/scan/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target_url: targetUrl }),
+      })
 
-    setScan(s => ({
-      ...s,
-      scanId: scan_id,
-      targetUrl,
-      phase: 'recon',
-      running: true,
-      findingCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
-    }))
+      if (!res.ok) {
+        const details = await res.text()
+        throw new Error(details || `HTTP ${res.status}`)
+      }
+
+      const { scan_id } = await res.json()
+      if (!scan_id) {
+        throw new Error('Backend did not return a scan_id')
+      }
+
+      console.log(`[cabal:useScan] startScan() received scan_id=${scan_id}`)
+      setScan(s => ({
+        ...s,
+        scanId: scan_id,
+        targetUrl,
+        phase: 'recon',
+        running: true,
+        findingCounts: { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
+      }))
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to start scan'
+      console.warn('[cabal:useScan] startScan() failed:', message)
+      setScan(s => ({
+        ...s,
+        scanId: null,
+        targetUrl,
+        phase: 'error',
+        running: false,
+      }))
+      pushMessage({ role: 'system', severity: 'HIGH', content: `Scan start failed: ${message}` })
+    }
   }, [])
 
   const stopScan = useCallback(async () => {
